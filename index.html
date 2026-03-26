@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Under Construction</title>
+    <style>
+        /* Base Reset */
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: #030305;
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+        }
+
+        /* 3D Canvas Container */
+        #webgl-container {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            z-index: 1;
+            transition: opacity 2s ease-in, transform 2s ease-in;
+        }
+
+        /* Text Container */
+        #text-container {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 2;
+            pointer-events: none; /* Lets mouse interact with 3D behind text */
+        }
+
+        /* Text Animation States */
+        .hidden-text {
+            opacity: 0;
+            transform: scale(0.3) translateY(100px);
+            filter: blur(20px);
+        }
+
+        .visible-text {
+            opacity: 1;
+            transform: scale(1) translateY(0);
+            filter: blur(0);
+            transition: all 2.5s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+
+        /* Typography & Styling */
+        h1 {
+            font-size: clamp(2rem, 6vw, 6rem);
+            font-weight: 900;
+            text-align: center;
+            letter-spacing: -0.05em;
+            margin: 0;
+            
+            /* Gradient Text */
+            background: linear-gradient(135deg, #00f2fe 0%, #4facfe 50%, #f093fb 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            
+            /* Glow Effect */
+            text-shadow: 0 0 40px rgba(79, 172, 254, 0.3);
+        }
+
+        /* Keep the emoji looking normal instead of gradient-filled */
+        .emoji {
+            -webkit-text-fill-color: initial;
+            display: inline-block;
+            animation: float 3s ease-in-out infinite;
+        }
+
+        @keyframes float {
+            0%, 100% { transform: translateY(0px) rotate(0deg); }
+            50% { transform: translateY(-10px) rotate(10deg); }
+        }
+    </style>
+</head>
+<body>
+
+    <div id="webgl-container"></div>
+
+    <div id="text-container">
+        <h1 id="main-text" class="hidden-text">I'm Still Building <span class="emoji">😂</span></h1>
+    </div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+
+    <script>
+        // --- 1. SETUP THREE.JS SCENE ---
+        const scene = new THREE.Scene();
+        const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+        const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+        
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(window.devicePixelRatio);
+        document.getElementById('webgl-container').appendChild(renderer.domElement);
+
+        // --- 2. CREATE COMPLEX 3D OBJECTS ---
+        
+        // A. The Core: A morphing, wireframe Torus Knot
+        const coreGeometry = new THREE.TorusKnotGeometry(12, 3, 200, 32);
+        const coreMaterial = new THREE.PointsMaterial({
+            color: 0x00f2fe,
+            size: 0.05,
+            transparent: true,
+            opacity: 0.8,
+            blending: THREE.AdditiveBlending
+        });
+        const coreKnot = new THREE.Points(coreGeometry, coreMaterial);
+        scene.add(coreKnot);
+
+        // B. The Atmosphere: A massive particle field
+        const particleGeometry = new THREE.BufferGeometry();
+        const particleCount = 6000;
+        const posArray = new Float32Array(particleCount * 3);
+        
+        for(let i = 0; i < particleCount * 3; i++) {
+            // Spread particles over a large area
+            posArray[i] = (Math.random() - 0.5) * 150;
+        }
+        
+        particleGeometry.setAttribute('position', new THREE.BufferAttribute(posArray, 3));
+        const particleMaterial = new THREE.PointsMaterial({ 
+            size: 0.1, 
+            color: 0xf093fb,
+            transparent: true,
+            opacity: 0.5,
+            blending: THREE.AdditiveBlending
+        });
+        const particleMesh = new THREE.Points(particleGeometry, particleMaterial);
+        scene.add(particleMesh);
+
+        // Position camera
+        camera.position.z = 40;
+
+        // --- 3. MOUSE INTERACTIVITY ---
+        let mouseX = 0;
+        let mouseY = 0;
+        let targetX = 0;
+        let targetY = 0;
+
+        document.addEventListener('mousemove', (event) => {
+            // Normalize mouse coordinates from -1 to 1
+            mouseX = (event.clientX / window.innerWidth) * 2 - 1;
+            mouseY = -(event.clientY / window.innerHeight) * 2 + 1;
+        });
+
+        // --- 4. ANIMATION LOOP ---
+        const clock = new THREE.Clock();
+
+        function animate() {
+            requestAnimationFrame(animate);
+            const elapsedTime = clock.getElapsedTime();
+
+            // Smooth mouse tracking interpolation
+            targetX = mouseX * 0.5;
+            targetY = mouseY * 0.5;
+            
+            // Rotate core knot
+            coreKnot.rotation.y += 0.005;
+            coreKnot.rotation.x += 0.002;
+            coreKnot.rotation.z += 0.005;
+
+            // Pulse the knot using sine waves
+            const scale = Math.sin(elapsedTime * 2) * 0.1 + 1;
+            coreKnot.scale.set(scale, scale, scale);
+
+            // Rotate particle field based on mouse position
+            particleMesh.rotation.y += 0.001 + (targetX - particleMesh.rotation.y) * 0.05;
+            particleMesh.rotation.x += 0.001 + (targetY - particleMesh.rotation.x) * 0.05;
+
+            renderer.render(scene, camera);
+        }
+        animate();
+
+        // --- 5. RESPONSIVE DESIGN ---
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+
+        // --- 6. TIMELINE / CHOREOGRAPHY ---
+        // Wait 4.5 seconds to show off the 3D, then transition
+        setTimeout(() => {
+            const canvasContainer = document.getElementById('webgl-container');
+            const textElement = document.getElementById('main-text');
+
+            // Zoom the camera through the 3D object to hide it
+            canvasContainer.style.transform = 'scale(5) translateZ(100px)';
+            canvasContainer.style.opacity = '0.05'; // Keep it faintly in the background!
+
+            // Shortly after the 3D zoom starts, reveal the text
+            setTimeout(() => {
+                textElement.classList.remove('hidden-text');
+                textElement.classList.add('visible-text');
+            }, 800);
+
+        }, 4500); 
+
+    </script>
+</body>
+</html>
